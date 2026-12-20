@@ -1,7 +1,15 @@
 import type { ChunkingStrategy } from './core/chunking';
 
+export type ServerType = 'ollama' | 'openai';
+
 export interface VectorSearchSettings {
+	/** Which kind of embedding server to talk to. */
+	serverType: ServerType;
 	ollamaUrl: string;
+	/** Base URL of an OpenAI-compatible server, including `/v1`. */
+	openaiUrl: string;
+	/** Name of the Obsidian Keychain secret holding the API key (not the key itself). */
+	apiKeySecret: string;
 	modelName: string;
 	/** Keep the index up to date automatically (on startup and when notes change). */
 	autoIndex: boolean;
@@ -12,10 +20,15 @@ export interface VectorSearchSettings {
 	chunkingStrategy: ChunkingStrategy;
 	chunkSize: number;
 	chunkOverlap: number;
+	/** Hide notes that are already linked to/from the current note in the related panel. */
+	hideLinkedNotes: boolean;
 }
 
 export const DEFAULT_SETTINGS: VectorSearchSettings = {
+	serverType: 'ollama',
 	ollamaUrl: 'http://localhost:11434',
+	openaiUrl: 'http://localhost:1234/v1',
+	apiKeySecret: '',
 	modelName: 'nomic-embed-text:latest',
 	autoIndex: true,
 	excludedFolders: [],
@@ -24,6 +37,7 @@ export const DEFAULT_SETTINGS: VectorSearchSettings = {
 	chunkingStrategy: 'paragraph',
 	chunkSize: 1000,
 	chunkOverlap: 100,
+	hideLinkedNotes: false,
 };
 
 /**
@@ -45,6 +59,14 @@ export function migrateSettings(raw: unknown): VectorSearchSettings {
 
 	settings.ollamaUrl = pickString('ollamaUrl') ?? pickString('ollamaURL') ?? settings.ollamaUrl;
 	settings.modelName = pickString('modelName') ?? settings.modelName;
+	if (data.serverType === 'ollama' || data.serverType === 'openai') {
+		settings.serverType = data.serverType;
+	}
+	settings.openaiUrl = pickString('openaiUrl') ?? settings.openaiUrl;
+	settings.apiKeySecret = pickString('apiKeySecret') ?? '';
+	if (typeof data.hideLinkedNotes === 'boolean') {
+		settings.hideLinkedNotes = data.hideLinkedNotes;
+	}
 	if (typeof data.autoIndex === 'boolean') {
 		settings.autoIndex = data.autoIndex;
 	}

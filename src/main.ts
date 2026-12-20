@@ -1,6 +1,7 @@
 import { Notice, Plugin, TFile, requestUrl } from 'obsidian';
 import { registerCommands } from './commands';
-import { OllamaClient, type HttpClient, type OllamaStatus } from './core/ollama-client';
+import { OllamaClient, type EmbeddingProvider, type HttpClient, type ServerStatus } from './core/ollama-client';
+import { OpenAICompatibleClient } from './core/openai-client';
 import { Indexer } from './indexer';
 import { migrateSettings, type VectorSearchSettings } from './settings';
 import { RELATED_VIEW_TYPE, RelatedNotesView } from './ui/related-view';
@@ -10,17 +11,18 @@ import { VectorSearchSettingTab } from './ui/settings-tab';
 import { StatusBar } from './ui/status-bar';
 
 /** Obsidian's requestUrl isn't subject to CORS, unlike fetch from app://obsidian.md. */
-const obsidianHttp: HttpClient = async ({ url, method, body, contentType }) => {
-	const response = await requestUrl({ url, method, body, contentType, throw: false });
+const obsidianHttp: HttpClient = async ({ url, method, body, contentType, headers }) => {
+	const response = await requestUrl({ url, method, body, contentType, headers, throw: false });
 	return { status: response.status, text: response.text };
 };
 
 export default class VectorSearchPlugin extends Plugin {
 	settings!: VectorSearchSettings;
 	ollama!: OllamaClient;
+	openai!: OpenAICompatibleClient;
 	indexer!: Indexer;
 	/** Result of the most recent connection check, if any. */
-	ollamaStatus: OllamaStatus | null = null;
+	serverStatus: ServerStatus | null = null;
 
 	async onload(): Promise<void> {
 		const stored: unknown = await this.loadData();
@@ -32,6 +34,11 @@ export default class VectorSearchPlugin extends Plugin {
 		this.ollama = new OllamaClient(obsidianHttp, () => ({
 			baseUrl: this.settings.ollamaUrl,
 			model: this.settings.modelName,
+		}));
+		this.openai = new OpenAICompatibleClient(obsidianHttp, () => ({
+			baseUrl: this.settings.openaiUrl,
+			model: this.settings.modelName,
+			apiKey: this.settings.apiKeySecret ? this.app.secretStorage.getSecret(this.settings.apiKeySecret) : null,
 		}));
 		this.indexer = new Indexer(this);
 
@@ -78,9 +85,19 @@ export default class VectorSearchPlugin extends Plugin {
 		}
 	}
 
-	async checkConnection(): Promise<OllamaStatus> {
-		this.ollamaStatus = await this.ollama.status();
-		return this.ollamaStatus;
+	/** The embedding server selected in settings. */
+	get embedder(): EmbeddingProvider {
+		return this.settings.serverType === 'openai' ? this.openai : this.ollama;
+	}
+
+	/** Display name of the selected server, for messages. */
+	get serverName(): string {
+		return this.settings.serverType === 'openai' ? 'the embedding server' : 'Ollama';
+	}
+
+	async checkConnection(): Promise<ServerStatus> {
+		this.serverStatus = await this.embedder.status();
+		return this.serverStatus;
 	}
 
 	/** Embeds new and changed notes. `quiet` suppresses notices for background runs. */
@@ -156,8 +173,10 @@ export default class VectorSearchPlugin extends Plugin {
 		}
 		const message =
 			status.kind === 'unreachable'
-				? 'Vector search can’t reach Ollama. Make sure it’s running, then try again.'
-				: `Vector search needs the “${this.settings.modelName}” model. Download it from the plugin settings.`;
+				? `Vector search can’t reach ${this.serverName}. Make sure it’s running, then try again.`
+				: this.settings.serverType === 'openai'
+					? `Vector search needs the “${this.settings.modelName}” model. Load it on your embedding server, then try again.`
+					: `Vector search needs the “${this.settings.modelName}” model. Download it from the plugin settings.`;
 		this.indexer.state = {
 			kind: 'error',
 			message,

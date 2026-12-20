@@ -31,7 +31,8 @@ export class StatusBar {
 			tooltip = 'Building the vector index. Click to cancel.';
 		} else if (state.kind === 'error') {
 			icon = 'alert-triangle';
-			text = state.reason === 'model-missing' ? 'Model missing' : 'Ollama offline';
+			const server = this.plugin.settings.serverType === 'ollama' ? 'Ollama' : 'Server';
+			text = state.reason === 'model-missing' ? 'Model missing' : `${server} offline`;
 			tooltip = `${state.message}\nClick for options.`;
 		} else if (indexer.isOutdated) {
 			icon = 'alert-triangle';

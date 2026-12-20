@@ -1,7 +1,8 @@
-import { Events, TFile, debounce, normalizePath } from 'obsidian';
+import { Events, TFile, debounce, getAllTags, normalizePath } from 'obsidian';
 import { cleanForEmbedding, isDrawingFile, splitIntoChunks } from './core/chunking';
 import { getModelPrefixes } from './core/model-prefixes';
-import { OllamaError, describeError } from './core/ollama-client';
+import { makeFilter, parseQuery } from './core/query';
+import { EmbeddingError, describeError } from './core/ollama-client';
 import { VectorIndex, makePreview, type IndexSignature, type SearchResult } from './core/vector-index';
 import { normalize } from './core/vector-math';
 import type VectorSearchPlugin from './main';
@@ -17,7 +18,7 @@ const QUERY_CACHE_SIZE = 50;
 export type IndexerState =
 	| { kind: 'idle' }
 	| { kind: 'indexing'; done: number; total: number }
-	| { kind: 'error'; message: string; reason: OllamaError['reason'] | 'unknown' };
+	| { kind: 'error'; message: string; reason: EmbeddingError['reason'] | 'unknown' };
 
 /**
  * Owns the vector index: keeps it in sync with the vault, persists it, and
@@ -189,17 +190,48 @@ export class Indexer extends Events {
 		}
 	}
 
-	/** Semantic search for free text. Throws {@link OllamaError} if Ollama is unavailable. */
+	/**
+	 * Semantic search. Supports `path:` and `tag:` filters (see {@link parseQuery}).
+	 * Throws {@link EmbeddingError} if the embedding server is unavailable.
+	 */
 	async search(query: string, excludePaths?: ReadonlySet<string>): Promise<SearchResult[]> {
-		const vector = await this.embedQuery(query);
+		const parsed = parseQuery(query);
+		if (!parsed.text) {
+			return [];
+		}
+		const vector = await this.embedQuery(parsed.text);
 		const { maxResults, minSimilarity } = this.plugin.settings;
-		return this.index.search(vector, { limit: maxResults, minScore: minSimilarity, excludePaths });
+		return this.index.search(vector, {
+			limit: maxResults,
+			minScore: minSimilarity,
+			excludePaths,
+			filter: makeFilter(parsed, (path) => this.tagsOf(path)),
+		});
 	}
 
 	/** Notes related to an indexed note. Works offline; returns null if the note isn't indexed. */
-	related(path: string): SearchResult[] | null {
+	related(path: string, excludePaths?: ReadonlySet<string>): SearchResult[] | null {
 		const { maxResults, minSimilarity } = this.plugin.settings;
-		return this.index.related(path, { limit: maxResults, minScore: minSimilarity });
+		return this.index.related(path, { limit: maxResults, minScore: minSimilarity, excludePaths });
+	}
+
+	/** Notes linking to or linked from `path`. */
+	linkedNotes(path: string): Set<string> {
+		const resolved = this.plugin.app.metadataCache.resolvedLinks;
+		const linked = new Set(Object.keys(resolved[path] ?? {}));
+		for (const [source, targets] of Object.entries(resolved)) {
+			if (targets[path]) {
+				linked.add(source);
+			}
+		}
+		linked.delete(path);
+		return linked;
+	}
+
+	private tagsOf(path: string): string[] {
+		const file = this.plugin.app.vault.getFileByPath(path);
+		const cache = file ? this.plugin.app.metadataCache.getFileCache(file) : null;
+		return cache ? (getAllTags(cache) ?? []) : [];
 	}
 
 	private async embedQuery(query: string): Promise<Float32Array> {
@@ -209,7 +241,7 @@ export class Indexer extends Events {
 			return cached;
 		}
 		const prefix = getModelPrefixes(this.plugin.settings.modelName).query;
-		const [raw] = await this.plugin.ollama.embed([`${prefix}${query}`]);
+		const [raw] = await this.plugin.embedder.embed([`${prefix}${query}`]);
 		const vector = normalize(raw ?? []);
 		this.queryCache.set(key, vector);
 		if (this.queryCache.size > QUERY_CACHE_SIZE) {
@@ -270,8 +302,8 @@ export class Indexer extends Events {
 				try {
 					await this.indexFile(path);
 				} catch (error) {
-					if (error instanceof OllamaError && error.reason !== 'bad-response') {
-						// Ollama is down or the model is missing: stop and retry later.
+					if (error instanceof EmbeddingError && error.reason !== 'bad-response') {
+						// The server is down or the model is missing: stop and retry later.
 						this.queue.add(path);
 						failure = { kind: 'error', message: error.message, reason: error.reason };
 						break;
@@ -307,14 +339,17 @@ export class Indexer extends Events {
 			(chunk) => cleanForEmbedding(chunk.text).length > 0,
 		);
 		const prefix = getModelPrefixes(this.plugin.settings.modelName).document;
-		const texts = chunks.map((chunk) => `${prefix}${file.basename}\n\n${cleanForEmbedding(chunk.text)}`);
+		// "Title › Heading › Subheading" gives each passage its context.
+		const texts = chunks.map(
+			(chunk) => `${prefix}${[file.basename, ...chunk.headings].join(' › ')}\n\n${cleanForEmbedding(chunk.text)}`,
+		);
 
 		const vectors: number[][] = [];
 		for (let i = 0; i < texts.length; i += EMBED_BATCH_SIZE) {
 			if (this.cancelRequested) {
 				return;
 			}
-			vectors.push(...(await this.plugin.ollama.embed(texts.slice(i, i + EMBED_BATCH_SIZE))));
+			vectors.push(...(await this.plugin.embedder.embed(texts.slice(i, i + EMBED_BATCH_SIZE))));
 		}
 
 		this.index.set(path, {
@@ -324,6 +359,7 @@ export class Indexer extends Events {
 				endLine: chunk.endLine,
 				preview: makePreview(chunk.text),
 				vector: normalize(vectors[i] ?? []),
+				...(chunk.headings.length ? { headings: chunk.headings } : {}),
 			})),
 		});
 		this.dirty = true;

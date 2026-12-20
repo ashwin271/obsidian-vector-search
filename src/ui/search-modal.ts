@@ -1,5 +1,6 @@
 import { SuggestModal, type App } from 'obsidian';
 import { describeError } from '../core/ollama-client';
+import { hasFilters, parseQuery } from '../core/query';
 import type { SearchResult } from '../core/vector-index';
 import type VectorSearchPlugin from '../main';
 import { openResult, renderResult } from './results';
@@ -22,7 +23,7 @@ export class SearchModal extends SuggestModal<SearchResult> {
 		private readonly excludePath?: string,
 	) {
 		super(app);
-		this.setPlaceholder('Search notes by meaning…');
+		this.setPlaceholder('Search notes by meaning… (path: tag: to filter)');
 		this.setInstructions([
 			{ command: '↑↓', purpose: 'to navigate' },
 			{ command: '↵', purpose: 'to open' },
@@ -49,7 +50,12 @@ export class SearchModal extends SuggestModal<SearchResult> {
 			return this.remember(request, []);
 		}
 
-		if (trimmed.length < MIN_QUERY_LENGTH) {
+		const parsed = parseQuery(trimmed);
+		if (parsed.text.length < MIN_QUERY_LENGTH && hasFilters(parsed)) {
+			this.emptyStateText = 'Add a few words to search for, e.g. “path:Projects docker setup”.';
+			return this.remember(request, []);
+		}
+		if (parsed.text.length < MIN_QUERY_LENGTH) {
 			const active = this.app.workspace.getActiveFile();
 			const related = active ? this.plugin.indexer.related(active.path) : null;
 			this.emptyStateText = active
