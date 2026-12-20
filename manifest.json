@@ -1,7 +1,7 @@
 {
 	"id": "vector-search",
 	"name": "Vector Search",
-	"version": "0.3.0",
+	"version": "0.4.0",
 	"minAppVersion": "1.13.0",
 	"description": "Find notes by meaning and see related notes, using local embeddings from Ollama. Private and offline.",
 	"author": "Ashwin A Murali",

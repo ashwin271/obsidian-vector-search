@@ -1,6 +1,6 @@
 {
 	"name": "vector-search",
-	"version": "0.3.0",
+	"version": "0.4.0",
 	"description": "Local semantic search and related notes for Obsidian, powered by Ollama embeddings.",
 	"main": "main.js",
 	"type": "module",
