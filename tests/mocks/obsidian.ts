@@ -75,3 +75,10 @@ export function debounce<T extends unknown[]>(fn: (...args: T) => unknown, wait 
 export function normalizePath(path: string): string {
 	return path.replace(/\\/g, '/').replace(/\/+/g, '/').replace(/^\/|\/$/g, '');
 }
+
+/** Mirrors Obsidian's getAllTags for the subset of metadata the tests use. */
+export function getAllTags(cache: { tags?: Array<{ tag: string }>; frontmatter?: { tags?: string[] } }): string[] {
+	const inline = (cache.tags ?? []).map((t) => t.tag);
+	const front = (cache.frontmatter?.tags ?? []).map((t) => (t.startsWith('#') ? t : `#${t}`));
+	return [...inline, ...front];
+}

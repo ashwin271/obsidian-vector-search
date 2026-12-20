@@ -48,6 +48,35 @@
 	overflow-wrap: anywhere;
 }
 
+/* Section the matching passage is in, shown after the title */
+.vector-search-result-section {
+	color: var(--text-muted);
+}
+
+/* "Already linked" marker */
+.vector-search-result-linked {
+	flex: none;
+	display: inline-flex;
+	color: var(--text-faint);
+}
+
+.vector-search-result-linked svg {
+	width: var(--icon-xs);
+	height: var(--icon-xs);
+}
+
+/* Insert-link button: visible on hover or keyboard focus */
+.vector-search-insert-link {
+	flex: none;
+	padding: var(--size-2-1);
+	opacity: 0;
+}
+
+.tree-item-self:hover .vector-search-insert-link,
+.vector-search-insert-link:focus-visible {
+	opacity: 1;
+}
+
 /* Related notes panel */
 .vector-search-view {
 	display: flex;
@@ -56,9 +85,21 @@
 }
 
 .vector-search-view-header {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
 	color: var(--text-muted);
 	font-size: var(--font-ui-small);
 	padding: 0 var(--size-4-1);
+}
+
+.vector-search-view-header-text {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.vector-search-hide-linked.is-hidden {
+	display: none;
 }
 
 .vector-search-result-list .tree-item-self {

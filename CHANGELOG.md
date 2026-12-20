@@ -4,6 +4,25 @@ All notable changes to this plugin are documented here. The format is based on [
 
 ## Unreleased
 
+## 0.5.0
+
+Make connections, not just find them.
+
+### Added
+
+- **Link from related notes**: insert a link to a related note at your cursor with one click, or drag a result into your note.
+- **Hide linked notes**: related notes you've already linked (in either direction) are marked, and a toggle in the panel shows only notes you haven't connected yet.
+- **Search filters**: narrow searches with `path:Folder`, `path:"Folder with spaces"`, `tag:#tag` (including nested tags), and `-path:` / `-tag:` to exclude.
+- **OpenAI-compatible servers**: use LM Studio, llama.cpp, LocalAI, vLLM or a cloud embeddings API instead of Ollama. API keys are stored in Obsidian's Keychain.
+
+### Changed
+
+- **Better results for structured notes**: notes are split at headings, and each passage is embedded with its heading path ("Note › Section › Subsection"). Headings inside code blocks are ignored.
+- Results show the section a match is in, and opening them jumps to it.
+- Requires Obsidian 1.13.2 or newer (for Keychain support).
+
+Upgrading rebuilds the index once, automatically.
+
 ## 0.4.0
 
 A big usability release: the plugin now sets itself up, keeps itself up to date, and adds a related notes panel.

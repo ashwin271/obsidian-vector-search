@@ -2,13 +2,16 @@ import { cleanForEmbedding, type ChunkingOptions } from './chunking';
 import { isSameModel } from './model-prefixes';
 import { centroid, decodeVector, dot, encodeVector } from './vector-math';
 
-export const INDEX_FORMAT_VERSION = 2;
+/** Bump when the stored format or how text is embedded changes; older indexes are rebuilt. */
+export const INDEX_FORMAT_VERSION = 3;
 
 export interface IndexedChunk {
 	startLine: number;
 	endLine: number;
 	/** Short plain-text excerpt shown in search results. */
 	preview: string;
+	/** Headings the passage sits under, outermost first. */
+	headings?: string[];
 	/** L2-normalized embedding. */
 	vector: Float32Array;
 }
@@ -35,6 +38,8 @@ export interface SearchOptions {
 	limit: number;
 	minScore: number;
 	excludePaths?: ReadonlySet<string>;
+	/** Return false to leave a note out (e.g. `path:` / `tag:` filters). */
+	filter?: (path: string) => boolean;
 }
 
 interface SerializedChunk {
@@ -42,6 +47,7 @@ interface SerializedChunk {
 	e: number;
 	p: string;
 	v: string;
+	h?: string[];
 }
 
 interface SerializedIndex {
@@ -107,7 +113,7 @@ export class VectorIndex {
 	search(query: Float32Array, options: SearchOptions): SearchResult[] {
 		const best = new Map<string, SearchResult>();
 		for (const [path, file] of this.files) {
-			if (options.excludePaths?.has(path)) {
+			if (options.excludePaths?.has(path) || (options.filter && !options.filter(path))) {
 				continue;
 			}
 			for (const chunk of file.chunks) {
@@ -151,6 +157,7 @@ export class VectorIndex {
 					e: chunk.endLine,
 					p: chunk.preview,
 					v: encodeVector(chunk.vector),
+					...(chunk.headings?.length ? { h: chunk.headings } : {}),
 				})),
 			};
 		}
@@ -172,6 +179,7 @@ export class VectorIndex {
 					endLine: chunk.e,
 					preview: chunk.p,
 					vector: decodeVector(chunk.v),
+					...(chunk.h?.length ? { headings: chunk.h } : {}),
 				})),
 			});
 		}

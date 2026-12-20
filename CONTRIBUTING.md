@@ -62,7 +62,9 @@ src/
   indexer.ts         Keeps the index in sync with the vault; persistence
   core/              Pure logic with no Obsidian imports (easy to unit test)
     chunking.ts        Splitting notes into passages
-    ollama-client.ts   Ollama HTTP API
+    ollama-client.ts   Ollama HTTP API and the shared EmbeddingProvider interface
+    openai-client.ts   OpenAI-compatible embeddings API (LM Studio, llama.cpp, …)
+    query.ts           path:/tag: search filter parsing
     vector-index.ts    In-memory index, search, related notes, serialization
     vector-math.ts     Normalization, similarity, compact vector encoding
     model-prefixes.ts  Task prefixes for models like nomic-embed-text
@@ -77,7 +79,8 @@ Keep logic that doesn't need Obsidian in `src/core/` and add tests for it. Code 
 - Follow the [Obsidian plugin guidelines](https://docs.obsidian.md/Plugins/Releasing/Plugin+guidelines). `npm run lint` catches most issues. Don't disable `obsidianmd/*` rules; the store scanner rejects that.
 - Use sentence case for UI text ("Rebuild index", not "Rebuild Index").
 - Never rename existing command IDs; users' hotkeys depend on them.
-- Network requests go through `requestUrl` (via `OllamaClient`), never `fetch`, because Ollama blocks browser requests from Obsidian (CORS).
+- Network requests go through `requestUrl` (via the clients in `src/core/`), never `fetch`, because local servers block browser requests from Obsidian (CORS).
+- Secrets such as API keys belong in Obsidian's Keychain (`app.secretStorage`), never in `data.json`.
 - Add user-facing changes to the "Unreleased" section of [CHANGELOG.md](CHANGELOG.md).
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org): `feat: …`, `fix: …`, `docs: …`, `chore: …`.
 

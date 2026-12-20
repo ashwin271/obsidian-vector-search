@@ -1,7 +1,7 @@
 import type { TFile as ObsidianFile } from 'obsidian';
 import { TFile } from './mocks/obsidian';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { OllamaError } from '../src/core/ollama-client';
+import { EmbeddingError } from '../src/core/ollama-client';
 import { Indexer } from '../src/indexer';
 import type VectorSearchPlugin from '../src/main';
 import { DEFAULT_SETTINGS, type VectorSearchSettings } from '../src/settings';
@@ -13,6 +13,8 @@ class FakeEnvironment {
 	embedCalls = 0;
 	embeddedTexts: string[] = [];
 	ollamaDown = false;
+	links: Record<string, Record<string, number>> = {};
+	tags: Record<string, string[]> = {};
 	settings: VectorSearchSettings = { ...DEFAULT_SETTINGS, excludedFolders: [], minSimilarity: 0 };
 	private clock = 1;
 
@@ -28,6 +30,10 @@ class FakeEnvironment {
 			settings: env.settings,
 			manifest: { id: 'vector-search', dir: '.obsidian/plugins/vector-search' },
 			app: {
+				metadataCache: {
+					resolvedLinks: env.links,
+					getFileCache: (file: TFile) => ({ tags: (env.tags[file.path] ?? []).map((tag) => ({ tag })) }),
+				},
 				vault: {
 					getMarkdownFiles: () => Array.from(env.files.values(), (entry) => entry.file),
 					getFileByPath: (path: string) => env.files.get(path)?.file ?? null,
@@ -40,10 +46,10 @@ class FakeEnvironment {
 					},
 				},
 			},
-			ollama: {
+			embedder: {
 				embed: async (texts: string[]) => {
 					if (env.ollamaDown) {
-						throw new OllamaError('Could not reach Ollama', 'unreachable');
+						throw new EmbeddingError('Could not reach Ollama', 'unreachable');
 					}
 					env.embedCalls++;
 					env.embeddedTexts.push(...texts);
@@ -97,6 +103,13 @@ describe('Indexer', () => {
 	it('prefixes document text and includes the note title', async () => {
 		await indexer.update();
 		expect(env.embeddedTexts).toContain('search_document: a\n\napples and apricots');
+	});
+
+	it('adds the heading path to embedded text', async () => {
+		env.write('h.md', '# Fruit\n\n## Citrus\nlemons and limes');
+		await indexer.update();
+		expect(env.embeddedTexts).toContain('search_document: h › Fruit › Citrus\n\n## Citrus\nlemons and limes');
+		expect(indexer.index.files.get('h.md')?.chunks.at(-1)?.headings).toEqual(['Fruit', 'Citrus']);
 	});
 
 	it('only re-embeds notes that changed', async () => {
@@ -200,5 +213,42 @@ describe('Indexer', () => {
 		expect(related?.[0]?.path).toBe('c.md');
 		const results = await indexer.search('zebra');
 		expect(results[0]?.path).toBe('b.md');
+	});
+});
+
+describe('Indexer search filters and links', () => {
+	it('applies path and tag filters', async () => {
+		const env = new FakeEnvironment();
+		env.write('Projects/zoo.md', 'zebra zoo');
+		env.write('Archive/zoo.md', 'zebra zoo');
+		env.write('Other/zoo.md', 'zebra zoo');
+		env.tags['Other/zoo.md'] = ['#animals'];
+		const indexer = new Indexer(env.plugin());
+		await indexer.update();
+
+		expect((await indexer.search('zebra path:projects')).map((r) => r.path)).toEqual(['Projects/zoo.md']);
+		expect((await indexer.search('zebra -path:archive')).map((r) => r.path).sort()).toEqual([
+			'Other/zoo.md',
+			'Projects/zoo.md',
+		]);
+		expect((await indexer.search('zebra tag:animals')).map((r) => r.path)).toEqual(['Other/zoo.md']);
+		expect(await indexer.search('path:projects')).toEqual([]);
+		expect(env.embeddedTexts).toContain('search_query: zebra');
+	});
+
+	it('finds links in both directions and can hide linked notes', async () => {
+		const env = new FakeEnvironment();
+		env.write('a.md', 'apples');
+		env.write('b.md', 'apples too');
+		env.write('c.md', 'apples three');
+		env.write('d.md', 'apples four');
+		env.links['a.md'] = { 'b.md': 1 };
+		env.links['c.md'] = { 'a.md': 2 };
+		const indexer = new Indexer(env.plugin());
+		await indexer.update();
+
+		const linked = indexer.linkedNotes('a.md');
+		expect([...linked].sort()).toEqual(['b.md', 'c.md']);
+		expect(indexer.related('a.md', linked)?.map((r) => r.path)).toEqual(['d.md']);
 	});
 });

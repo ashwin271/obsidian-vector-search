@@ -18,6 +18,15 @@ export interface TextChunk {
 	startLine: number;
 	/** 0-based line of the last character. */
 	endLine: number;
+	/** Headings the chunk sits under, outermost first (e.g. ["Rust", "Ownership"]). */
+	headings: string[];
+}
+
+interface Heading {
+	/** Offset of the heading line's first character. */
+	offset: number;
+	level: number;
+	text: string;
 }
 
 interface Span {
@@ -53,6 +62,7 @@ export function bodyStart(content: string): number {
 export function splitIntoChunks(content: string, options: ChunkingOptions): TextChunk[] {
 	const start = bodyStart(content);
 	const size = Math.max(0, Math.floor(options.size));
+	const headings = findHeadings(content, start);
 	let spans: Span[];
 
 	if (size === 0) {
@@ -60,7 +70,11 @@ export function splitIntoChunks(content: string, options: ChunkingOptions): Text
 	} else if (options.strategy === 'character') {
 		spans = characterWindows(start, content.length, size, options.overlap);
 	} else {
-		spans = paragraphChunks(content, start, size, options.overlap);
+		// Never merge text across headings, so each passage stays about one topic.
+		spans = [];
+		for (const section of sections(start, content.length, headings)) {
+			spans.push(...paragraphChunks(content, section.start, section.end, size, options.overlap));
+		}
 	}
 
 	const lineStarts = computeLineStarts(content);
@@ -76,6 +90,7 @@ export function splitIntoChunks(content: string, options: ChunkingOptions): Text
 			end: trimmed.end,
 			startLine: lineAt(lineStarts, trimmed.start),
 			endLine: lineAt(lineStarts, trimmed.end - 1),
+			headings: size === 0 ? [] : headingPath(headings, trimmed.start),
 		});
 	}
 	return chunks;
@@ -95,8 +110,8 @@ function characterWindows(start: number, end: number, size: number, overlap: num
 	return spans;
 }
 
-function paragraphChunks(content: string, start: number, size: number, overlap: number): Span[] {
-	const paragraphs = findParagraphs(content, start);
+function paragraphChunks(content: string, start: number, end: number, size: number, overlap: number): Span[] {
+	const paragraphs = findParagraphs(content, start, end);
 	const spans: Span[] = [];
 	let current: Span | null = null;
 
@@ -128,14 +143,14 @@ function paragraphChunks(content: string, start: number, size: number, overlap: 
 	return spans;
 }
 
-function findParagraphs(content: string, start: number): Span[] {
+function findParagraphs(content: string, start: number, end: number): Span[] {
 	const paragraphs: Span[] = [];
 	let paragraphStart = -1;
 	let paragraphEnd = -1;
 	let offset = start;
-	while (offset <= content.length) {
+	while (offset < end) {
 		const newline = content.indexOf('\n', offset);
-		const lineEnd = newline === -1 ? content.length : newline;
+		const lineEnd = newline === -1 || newline > end ? end : newline;
 		const isBlank = content.slice(offset, lineEnd).trim().length === 0;
 		if (isBlank) {
 			if (paragraphStart !== -1) {
@@ -157,6 +172,78 @@ function findParagraphs(content: string, start: number): Span[] {
 		paragraphs.push({ start: paragraphStart, end: paragraphEnd });
 	}
 	return paragraphs;
+}
+
+const HEADING = /^(#{1,6})[ \t]+(.*?)[ \t#]*$/;
+const FENCE = /^[ \t]{0,3}(`{3,}|~{3,})/;
+
+/** ATX headings in the body, ignoring lines inside fenced code blocks. */
+function findHeadings(content: string, start: number): Heading[] {
+	const headings: Heading[] = [];
+	let fence: string | null = null;
+	let offset = start;
+	while (offset < content.length) {
+		const newline = content.indexOf('\n', offset);
+		const lineEnd = newline === -1 ? content.length : newline;
+		const line = content.slice(offset, lineEnd).replace(/\r$/, '');
+		const fenceMatch = FENCE.exec(line);
+		if (fenceMatch) {
+			const marker = fenceMatch[1] as string;
+			if (fence === null) {
+				fence = marker;
+			} else if (marker[0] === fence[0] && marker.length >= fence.length) {
+				fence = null;
+			}
+		} else if (fence === null) {
+			const match = HEADING.exec(line);
+			const text = match?.[2] ? cleanHeading(match[2]) : '';
+			if (match && text) {
+				headings.push({ offset, level: (match[1] as string).length, text });
+			}
+		}
+		if (newline === -1) {
+			break;
+		}
+		offset = newline + 1;
+	}
+	return headings;
+}
+
+/** Splits [start, end) at each heading. */
+function sections(start: number, end: number, headings: Heading[]): Span[] {
+	const boundaries = [start, ...headings.map((h) => h.offset).filter((o) => o > start), end];
+	const spans: Span[] = [];
+	for (let i = 0; i < boundaries.length - 1; i++) {
+		const from = boundaries[i] as number;
+		const to = boundaries[i + 1] as number;
+		if (to > from) {
+			spans.push({ start: from, end: to });
+		}
+	}
+	return spans;
+}
+
+/** Outline path (outermost first) of the headings in effect at `offset`. */
+function headingPath(headings: Heading[], offset: number): string[] {
+	const stack: Heading[] = [];
+	for (const heading of headings) {
+		if (heading.offset > offset) {
+			break;
+		}
+		while (stack.length > 0 && (stack[stack.length - 1] as Heading).level >= heading.level) {
+			stack.pop();
+		}
+		stack.push(heading);
+	}
+	return stack.map((h) => h.text);
+}
+
+function cleanHeading(text: string): string {
+	return text
+		.replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_m, target: string, alias: string) => alias || target)
+		.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+		.replace(/[*_`]+/g, '')
+		.trim();
 }
 
 function trimSpan(content: string, span: Span): Span | null {
