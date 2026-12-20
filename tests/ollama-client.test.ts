@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	OllamaClient,
-	OllamaError,
+	EmbeddingError,
 	normalizeBaseUrl,
 	type HttpClient,
 	type HttpRequest,
@@ -46,7 +46,7 @@ describe('OllamaClient.status', () => {
 			req.url.endsWith('/api/version') ? { status: 200, body: { version: '0.34.4' } } : { status: 200, body: tags },
 		);
 		const status = await new OllamaClient(http, config()).status();
-		expect(status).toMatchObject({ kind: 'ready', version: '0.34.4' });
+		expect(status).toMatchObject({ kind: 'ready', version: 'Ollama 0.34.4' });
 		expect(status.kind !== 'unreachable' && status.models.map((m) => m.canEmbed)).toEqual([true, false]);
 		expect(calls[0]?.url).toBe('http://localhost:11434/api/version');
 	});
@@ -89,21 +89,21 @@ describe('OllamaClient.embed', () => {
 	it('raises a model-missing error with instructions', async () => {
 		const { http } = fakeHttp(() => ({ status: 404, body: { error: 'model "nomic-embed-text" not found, try pulling it first' } }));
 		const error = await new OllamaClient(http, config()).embed(['a']).catch((e: unknown) => e);
-		expect(error).toBeInstanceOf(OllamaError);
-		expect((error as OllamaError).reason).toBe('model-missing');
-		expect((error as OllamaError).message).toContain('ollama pull nomic-embed-text');
+		expect(error).toBeInstanceOf(EmbeddingError);
+		expect((error as EmbeddingError).reason).toBe('model-missing');
+		expect((error as EmbeddingError).message).toContain('ollama pull nomic-embed-text');
 	});
 
 	it('surfaces server errors instead of failing silently', async () => {
 		const { http } = fakeHttp(() => ({ status: 500, body: { error: 'input length exceeds context' } }));
-		const error = (await new OllamaClient(http, config()).embed(['a']).catch((e: unknown) => e)) as OllamaError;
+		const error = (await new OllamaClient(http, config()).embed(['a']).catch((e: unknown) => e)) as EmbeddingError;
 		expect(error.reason).toBe('bad-response');
 		expect(error.message).toContain('input length exceeds context');
 	});
 
 	it('marks connection failures as unreachable', async () => {
 		const { http } = fakeHttp(() => new Error('ECONNREFUSED'));
-		const error = (await new OllamaClient(http, config()).embed(['a']).catch((e: unknown) => e)) as OllamaError;
+		const error = (await new OllamaClient(http, config()).embed(['a']).catch((e: unknown) => e)) as EmbeddingError;
 		expect(error.reason).toBe('unreachable');
 	});
 });

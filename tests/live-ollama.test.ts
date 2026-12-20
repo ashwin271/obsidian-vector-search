@@ -6,14 +6,19 @@ import { describe, expect, it } from 'vitest';
 import { splitIntoChunks } from '../src/core/chunking';
 import { getModelPrefixes } from '../src/core/model-prefixes';
 import { OllamaClient, type HttpClient } from '../src/core/ollama-client';
+import { OpenAICompatibleClient } from '../src/core/openai-client';
 import { VectorIndex, makePreview } from '../src/core/vector-index';
 import { normalize } from '../src/core/vector-math';
 
 const baseUrl = process.env.OLLAMA_URL;
 const model = process.env.OLLAMA_MODEL ?? 'nomic-embed-text';
 
-const fetchHttp: HttpClient = async ({ url, method, body, contentType }) => {
-	const response = await fetch(url, { method, body, headers: contentType ? { 'Content-Type': contentType } : {} });
+const fetchHttp: HttpClient = async ({ url, method, body, contentType, headers }) => {
+	const response = await fetch(url, {
+		method,
+		body,
+		headers: { ...(contentType ? { 'Content-Type': contentType } : {}), ...headers },
+	});
 	return { status: response.status, text: await response.text() };
 };
 
@@ -62,5 +67,27 @@ describe.skipIf(!baseUrl)('live Ollama', () => {
 		const related = index.related('Cooking/Sourdough.md', { limit: 5, minScore: 0 });
 		console.log('related to Sourdough →', related?.map((r) => `${r.path} ${r.score.toFixed(3)}`).join(', '));
 		expect(related?.[0]?.path).toBe('Cooking/Pasta.md');
+	});
+});
+
+describe.skipIf(!baseUrl)('live OpenAI-compatible API (Ollama /v1)', () => {
+	const client = new OpenAICompatibleClient(fetchHttp, () => ({
+		baseUrl: `${baseUrl ?? ''}/v1`,
+		model: `${model}:latest`,
+		apiKey: 'unused-by-ollama',
+	}));
+
+	it('connects, finds the model and returns embeddings matching the native API', async () => {
+		expect((await client.status()).kind).toBe('ready');
+		const native = new OllamaClient(fetchHttp, () => ({ baseUrl: baseUrl ?? '', model }));
+		const [viaOpenAI] = await client.embed(['search_query: hello world']);
+		const [viaNative] = await native.embed(['search_query: hello world']);
+		expect(viaOpenAI?.length).toBe(viaNative?.length);
+		const cos = (a: number[], b: number[]) => {
+			let d = 0, x = 0, y = 0;
+			a.forEach((v, i) => { d += v * (b[i] ?? 0); x += v * v; y += (b[i] ?? 0) ** 2; });
+			return d / Math.sqrt(x * y);
+		};
+		expect(cos(viaOpenAI ?? [], viaNative ?? [])).toBeGreaterThan(0.99);
 	});
 });
