@@ -1,4 +1,4 @@
-import type { ChunkingOptions } from './chunking';
+import { cleanForEmbedding, type ChunkingOptions } from './chunking';
 import { isSameModel } from './model-prefixes';
 import { centroid, decodeVector, dot, encodeVector } from './vector-math';
 
@@ -181,7 +181,7 @@ export class VectorIndex {
 
 /** Collapses whitespace and strips the most distracting Markdown syntax. */
 export function makePreview(text: string, maxLength = 240): string {
-	const plain = text
+	const plain = cleanForEmbedding(text)
 		.replace(/!?\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_m, target: string, alias: string) => alias || target)
 		.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
 		.replace(/^#{1,6}\s+/gm, '')

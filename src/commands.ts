@@ -11,13 +11,14 @@ export function registerCommands(plugin: VectorSearchPlugin): void {
 	plugin.addCommand({
 		id: 'search-selection',
 		name: 'Find notes similar to selection',
-		editorCheckCallback: (checking, editor) => {
-			const selection = editor.getSelection().trim();
+		editorCheckCallback: (checking, editor, ctx) => {
+			// The search box is single-line, so collapse line breaks into spaces.
+			const selection = editor.getSelection().replace(/\s+/g, ' ').trim();
 			if (selection.length === 0) {
 				return false;
 			}
 			if (!checking) {
-				plugin.openSearch(selection);
+				plugin.openSearch(selection, ctx.file?.path);
 			}
 			return true;
 		},

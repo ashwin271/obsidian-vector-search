@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bodyStart, splitIntoChunks, type ChunkingOptions } from '../src/core/chunking';
+import { bodyStart, cleanForEmbedding, isDrawingFile, splitIntoChunks, type ChunkingOptions } from '../src/core/chunking';
 
 const paragraph = (size: number, overlap = 0): ChunkingOptions => ({ strategy: 'paragraph', size, overlap });
 const character = (size: number, overlap = 0): ChunkingOptions => ({ strategy: 'character', size, overlap });
@@ -68,5 +68,22 @@ describe('splitIntoChunks', () => {
 		const chunks = splitIntoChunks(note, character(12));
 		expect(chunks[0]).toMatchObject({ startLine: 0, endLine: 1 });
 		expect(chunks[1]).toMatchObject({ startLine: 2, endLine: 3 });
+	});
+});
+
+describe('cleanForEmbedding', () => {
+	it('drops long encoded blobs but keeps normal text and code', () => {
+		const blob = 'A'.repeat(200);
+		expect(cleanForEmbedding(`Image: data:image/png;base64,${blob} done`)).toBe('Image: done');
+		expect(cleanForEmbedding('const x = foo(bar);')).toBe('const x = foo(bar);');
+		expect(cleanForEmbedding(blob)).toBe('');
+	});
+});
+
+describe('isDrawingFile', () => {
+	it('detects Excalidraw drawings by name or frontmatter', () => {
+		expect(isDrawingFile('Excalidraw/Drawing 1.excalidraw.md')).toBe(true);
+		expect(isDrawingFile('notes/sketch.md', { 'excalidraw-plugin': 'parsed' })).toBe(true);
+		expect(isDrawingFile('notes/plain.md', { tags: ['x'] })).toBe(false);
 	});
 });

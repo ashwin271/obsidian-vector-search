@@ -19,6 +19,7 @@ export class SearchModal extends SuggestModal<SearchResult> {
 		app: App,
 		private readonly plugin: VectorSearchPlugin,
 		private readonly initialQuery = '',
+		private readonly excludePath?: string,
 	) {
 		super(app);
 		this.setPlaceholder('Search notes by meaning…');
@@ -62,7 +63,8 @@ export class SearchModal extends SuggestModal<SearchResult> {
 			return this.latestResults; // A newer keystroke superseded this one.
 		}
 		try {
-			const results = await this.plugin.indexer.search(trimmed);
+			const exclude = this.excludePath ? new Set([this.excludePath]) : undefined;
+			const results = await this.plugin.indexer.search(trimmed, exclude);
 			this.emptyStateText = 'No similar notes found. Try lowering the minimum similarity in settings.';
 			return this.remember(request, results);
 		} catch (error) {

@@ -28,6 +28,8 @@ A big usability release: the plugin now sets itself up, keeps itself up to date,
 - The ribbon icon now opens search instead of rebuilding the whole index.
 - The search window is a standard Obsidian picker with keyboard navigation. With an empty query it shows notes related to the current one.
 - The settings page is simpler: chunking options moved under **Advanced**, and internal timing options were removed.
+- Excalidraw drawings are no longer indexed, and encoded data such as embedded base64 images is ignored. Both used to show up as noise in results.
+- **Find notes similar to selection** leaves out the note the selection came from.
 - Requires Obsidian 1.13 or newer.
 
 ### Fixed

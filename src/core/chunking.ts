@@ -27,6 +27,19 @@ interface Span {
 
 const FRONTMATTER = /^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/;
 
+/** Runs of 80+ non-space characters: base64 images, data URIs, minified code, hashes. */
+const BLOB = /\S{80,}/g;
+
+/** Text sent to the embedding model: drops encoded blobs that carry no meaning. */
+export function cleanForEmbedding(text: string): string {
+	return text.replace(BLOB, ' ').replace(/[ \t]{2,}/g, ' ').trim();
+}
+
+/** Excalidraw drawings are stored as Markdown but contain encoded drawing data. */
+export function isDrawingFile(path: string, frontmatter?: Record<string, unknown> | null): boolean {
+	return path.toLowerCase().endsWith('.excalidraw.md') || Boolean(frontmatter?.['excalidraw-plugin']);
+}
+
 /** Returns the offset where the note body starts (after YAML frontmatter). */
 export function bodyStart(content: string): number {
 	const match = FRONTMATTER.exec(content);

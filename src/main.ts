@@ -111,8 +111,9 @@ export default class VectorSearchPlugin extends Plugin {
 		this.notifyFinished();
 	}
 
-	openSearch(initialQuery = ''): void {
-		new SearchModal(this.app, this, initialQuery).open();
+	/** Opens the search window. `excludePath` hides a note, e.g. the one the selection came from. */
+	openSearch(initialQuery = '', excludePath?: string): void {
+		new SearchModal(this.app, this, initialQuery, excludePath).open();
 	}
 
 	async openRelatedView(): Promise<void> {

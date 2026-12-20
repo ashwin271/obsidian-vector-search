@@ -1,5 +1,5 @@
 import { Events, TFile, debounce, normalizePath } from 'obsidian';
-import { splitIntoChunks } from './core/chunking';
+import { cleanForEmbedding, isDrawingFile, splitIntoChunks } from './core/chunking';
 import { getModelPrefixes } from './core/model-prefixes';
 import { OllamaError, describeError } from './core/ollama-client';
 import { VectorIndex, makePreview, type IndexSignature, type SearchResult } from './core/vector-index';
@@ -102,7 +102,12 @@ export class Indexer extends Events {
 	}
 
 	isIndexable(file: TFile): boolean {
-		return file.extension === 'md' && !isExcluded(file.path, this.plugin.settings.excludedFolders);
+		if (file.extension !== 'md' || isExcluded(file.path, this.plugin.settings.excludedFolders)) {
+			return false;
+		}
+		// Excalidraw drawings are mostly encoded drawing data that matches everything.
+		const frontmatter = this.plugin.app.metadataCache?.getFileCache(file)?.frontmatter;
+		return !isDrawingFile(file.path, frontmatter);
 	}
 
 	/** Embeds new and changed notes and forgets deleted or excluded ones. */
@@ -185,10 +190,10 @@ export class Indexer extends Events {
 	}
 
 	/** Semantic search for free text. Throws {@link OllamaError} if Ollama is unavailable. */
-	async search(query: string): Promise<SearchResult[]> {
+	async search(query: string, excludePaths?: ReadonlySet<string>): Promise<SearchResult[]> {
 		const vector = await this.embedQuery(query);
 		const { maxResults, minSimilarity } = this.plugin.settings;
-		return this.index.search(vector, { limit: maxResults, minScore: minSimilarity });
+		return this.index.search(vector, { limit: maxResults, minScore: minSimilarity, excludePaths });
 	}
 
 	/** Notes related to an indexed note. Works offline; returns null if the note isn't indexed. */
@@ -298,9 +303,11 @@ export class Indexer extends Events {
 
 		const mtime = file.stat.mtime;
 		const content = await this.plugin.app.vault.cachedRead(file);
-		const chunks = splitIntoChunks(content, this.signature.chunking);
+		const chunks = splitIntoChunks(content, this.signature.chunking).filter(
+			(chunk) => cleanForEmbedding(chunk.text).length > 0,
+		);
 		const prefix = getModelPrefixes(this.plugin.settings.modelName).document;
-		const texts = chunks.map((chunk) => `${prefix}${file.basename}\n\n${chunk.text}`);
+		const texts = chunks.map((chunk) => `${prefix}${file.basename}\n\n${cleanForEmbedding(chunk.text)}`);
 
 		const vectors: number[][] = [];
 		for (let i = 0; i < texts.length; i += EMBED_BATCH_SIZE) {
