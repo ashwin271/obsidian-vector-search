@@ -1,128 +1,95 @@
-/* Settings Styles */
-.vector-search-settings h2 {
-    margin-bottom: 1.5em;
-    border-bottom: 1px solid var(--background-modifier-border);
-    padding-bottom: 0.5em;
+/* Shared result rendering (search modal + related notes panel) */
+.vector-search-result {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-2-1);
+	min-width: 0;
 }
 
-.vector-search-settings h3 {
-    margin-top: 1.5em;
-    margin-bottom: 1em;
-    color: var(--text-muted);
+.vector-search-result-header {
+	display: flex;
+	align-items: baseline;
+	gap: var(--size-4-2);
 }
 
-/* Search Modal Styles */
-.search-container {
-    margin-bottom: 1em;
-    padding: 1em;
-    background-color: var(--background-primary);
-    border-bottom: 1px solid var(--background-modifier-border);
-    position: sticky;
-    top: 0;
-    z-index: 100;
+.vector-search-result-title {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--text-normal);
+	font-weight: var(--font-medium);
 }
 
-.search-container input {
-    width: 100%;
-    padding: 12px;
-    font-size: 16px;
-    border: 2px solid var(--interactive-accent);
-    border-radius: 6px;
-    background-color: var(--background-primary);
-    color: var(--text-normal);
-    transition: all 0.3s ease;
+.vector-search-result-score {
+	flex: none;
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
 }
 
-.search-container input:focus {
-    outline: none;
-    box-shadow: 0 0 0 2px var(--interactive-accent-hover);
+.vector-search-result-path {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
-.search-actions {
-    display: flex;
-    gap: 8px;
-    margin-top: 8px;
+.vector-search-result-preview {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	line-height: var(--line-height-tight);
+	display: -webkit-box;
+	-webkit-line-clamp: 3;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
 }
 
-.search-actions button {
-    padding: 6px 10px;
-    border-radius: 6px;
-    border: 1px solid var(--background-modifier-border);
-    background-color: var(--background-secondary);
-    color: var(--text-normal);
-    cursor: pointer;
+/* Related notes panel */
+.vector-search-view {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-2);
 }
 
-.search-actions button:hover {
-    background-color: var(--background-modifier-hover);
+.vector-search-view-header {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	padding: 0 var(--size-4-1);
 }
 
-.search-status {
-    padding: 6px 12px;
-    color: var(--text-muted);
+.vector-search-result-list .tree-item-self {
+	align-items: stretch;
+	margin-bottom: var(--size-2-1);
+	padding: var(--size-4-1) var(--size-4-2);
+	border-radius: var(--radius-s);
 }
 
-.search-results {
-    max-height: 60vh;
-    overflow-y: auto;
-    padding: 0.5em;
+.vector-search-empty {
+	color: var(--text-faint);
+	font-size: var(--font-ui-small);
+	padding: var(--size-4-2);
 }
 
-.search-results ul {
-    list-style: none;
-    padding: 0;
-    margin: 0;
+/* Status bar */
+.vector-search-status {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--size-2-2);
 }
 
-.search-results li {
-    padding: 12px;
-    margin: 8px 0;
-    border-radius: 6px;
-    background-color: var(--background-secondary);
-    transition: all 0.2s ease;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+.vector-search-status-icon {
+	display: inline-flex;
 }
 
-.search-results li:hover {
-    background-color: var(--background-modifier-hover);
-    transform: translateX(4px);
+.vector-search-status-icon svg {
+	width: var(--icon-xs);
+	height: var(--icon-xs);
 }
 
-.search-results a {
-    text-decoration: none;
-    color: var(--text-normal);
-    flex: 1 1 auto;
-}
-
-.search-results .similarity-score {
-    color: var(--text-muted);
-    font-size: 0.9em;
-    padding: 2px 6px;
-    border-radius: 4px;
-    background-color: var(--background-modifier-border);
-}
-
-.search-result-lines {
-    width: 100%;
-    margin-top: 6px;
-    color: var(--text-muted);
-    font-size: 0.85em;
-}
-
-/* Progress Bar Styles */
-.vector-search-progress {
-    width: 100%;
-    height: 4px;
-    background-color: var(--background-modifier-border);
-    border-radius: 2px;
-    overflow: hidden;
-    margin-top: 8px;
-}
-
-.vector-search-progress-bar {
-    height: 100%;
-    background-color: var(--interactive-accent);
-    transition: width 0.3s ease;
+/* Settings */
+.vector-search-warning .setting-item-description {
+	color: var(--text-warning);
 }
