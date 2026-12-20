@@ -87,3 +87,59 @@ describe('isDrawingFile', () => {
 		expect(isDrawingFile('notes/plain.md', { tags: ['x'] })).toBe(false);
 	});
 });
+
+describe('heading-aware chunking', () => {
+	const note = [
+		'# Rust',
+		'Intro to the language.',
+		'',
+		'## Ownership',
+		'Each value has one owner.',
+		'',
+		'```python',
+		'# not a heading',
+		'x = 1',
+		'```',
+		'',
+		'### Borrowing',
+		'References borrow values.',
+		'',
+		'## Traits',
+		'Shared behaviour.',
+	].join('\n');
+
+	it('never merges text across headings', () => {
+		const chunks = splitIntoChunks(note, { strategy: 'paragraph', size: 2000, overlap: 0 });
+		expect(chunks.map((c) => c.text.split('\n')[0])).toEqual(['# Rust', '## Ownership', '### Borrowing', '## Traits']);
+	});
+
+	it('records the heading path and ignores # lines inside code fences', () => {
+		const chunks = splitIntoChunks(note, { strategy: 'paragraph', size: 2000, overlap: 0 });
+		expect(chunks.map((c) => c.headings)).toEqual([
+			['Rust'],
+			['Rust', 'Ownership'],
+			['Rust', 'Ownership', 'Borrowing'],
+			['Rust', 'Traits'],
+		]);
+		expect(chunks[1]?.text).toContain('# not a heading');
+	});
+
+	it('cleans link syntax out of heading text', () => {
+		const chunks = splitIntoChunks('## See [[Target Note|alias]] and **bold**\ntext', {
+			strategy: 'paragraph',
+			size: 500,
+			overlap: 0,
+		});
+		expect(chunks[0]?.headings).toEqual(['See alias and bold']);
+	});
+
+	it('gives character windows the heading path at their start', () => {
+		const chunks = splitIntoChunks('# A\naaaa\n# B\nbbbb', { strategy: 'character', size: 9, overlap: 0 });
+		expect(chunks[0]?.headings).toEqual(['A']);
+		expect(chunks[chunks.length - 1]?.headings).toEqual(['B']);
+	});
+
+	it('has no headings for whole-note chunks', () => {
+		expect(splitIntoChunks(note, { strategy: 'paragraph', size: 0, overlap: 0 })[0]?.headings).toEqual([]);
+	});
+});
