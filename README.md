@@ -1,138 +1,67 @@
-# Obsidian Vector Search Plugin
+# Vector Search for Obsidian
 
-This plugin adds semantic search capabilities to Obsidian using Ollama's embedding API. It allows you to find semantically similar notes based on content rather than just keyword matching.
+Find notes by **meaning**, not just keywords, and see which notes are **related** to the one you're reading. Everything runs locally through [Ollama](https://ollama.com): your notes never leave your computer.
 
-## Features
+- **Search by meaning.** Ask "how do I bake bread" and find your sourdough note, even if it never says "bake".
+- **Related notes panel.** A sidebar that always shows the notes closest to the one you have open. Works offline once your vault is indexed.
+- **Find similar to selection.** Select a passage and find notes that talk about the same thing.
+- **Hands-off indexing.** Your vault is indexed in the background and kept up to date as you write. Only changed notes are re-processed.
+- **Jumps to the right place.** Results show the matching passage, and opening one scrolls straight to it. Hover for a page preview.
 
--   🔍 Semantic search across your entire vault
--   🤖 Powered by Ollama's embedding model
--   📊 Configurable similarity threshold
--   🚀 Fast local search once embeddings are generated
--   ⚡ Automatic file change detection and updates
--   📝 Smart text chunking strategies
--   🔄 Efficient incremental updates
+## Quick start
 
-## Prerequisites
+1. **Install Ollama** from [ollama.com/download](https://ollama.com/download) and start it.
+2. **Install the plugin** from **Settings → Community plugins → Browse**, search for "Vector Search", then install and enable it.
+3. **Open Settings → Vector Search.** If the embedding model isn't installed yet, select **Download model**.
 
-### 1. Ollama Setup
+That's it. Indexing starts on its own and progress shows in the status bar. A few hundred notes take a minute or two on a typical laptop.
 
--   Install [Ollama](https://ollama.ai/) for your platform:
-    -   **macOS**: Download from [ollama.ai](https://ollama.ai)
-    -   **Linux**: Run `curl -fsSL https://ollama.ai/install.sh | sh`
-    -   **Windows**: Currently in beta, follow instructions on [ollama.ai](https://ollama.ai)
--   Verify installation by running `ollama --version` in terminal
--   Start Ollama service:
-    -   It should run automatically on macOS
-    -   On Linux: `systemctl start ollama` or run `ollama serve`
-    -   On Windows: Run Ollama from Start Menu
+> Prefer the terminal? `ollama pull nomic-embed-text` does the same as the **Download model** button.
 
-### 2. Model Installation
+## Using it
 
--   Pull the required embedding model:
+| To… | Do this |
+| --- | --- |
+| Search your vault by meaning | Select the 🔍 ribbon icon, or run **Vector Search: Search notes by meaning** |
+| See notes related to the current one | Run **Vector Search: Open related notes** to open the sidebar panel |
+| Find notes similar to some text | Select the text, then run **Vector Search: Find notes similar to selection** |
+| Check progress or re-index | Select the status bar item (bottom right) |
 
-```bash
-ollama pull nomic-embed-text
-```
+In search results, press <kbd>Enter</kbd> or click to open a note; <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>-click opens it in a new tab. With an empty search box, the search window shows notes related to the one you're reading.
 
--   Verify model installation:
+All commands can be bound to hotkeys in **Settings → Hotkeys**.
 
-```bash
-ollama list
-```
+## Settings
 
--   Expected size: ~500MB
--   First-time embedding generation might be slower
+| Setting | What it does |
+| --- | --- |
+| **Ollama URL** | Where Ollama runs. Default `http://localhost:11434`. |
+| **Embedding model** | Lists the embedding models installed in Ollama. `nomic-embed-text` is the default and a good choice; `mxbai-embed-large` and `bge-m3` (multilingual) also work well. |
+| **Index automatically** | Index on startup and when notes change. Turn off to only index when you ask. |
+| **Excluded folders** | Folders to skip, such as templates or archives. |
+| **Minimum similarity** | Hides weak matches. Lower it if you see too few results. |
+| **Advanced** | How notes are split into passages. The defaults work well for most vaults. |
 
-### 3. System Requirements
+Changing the model or the advanced options requires rebuilding the index. The plugin tells you when that's needed.
 
--   Minimum 1GB RAM for Ollama service
--   ~500MB disk space for the model
--   Stable internet connection for initial model download
--   Port 11434 must be available (default Ollama port)
+## Troubleshooting
 
-### 4. Troubleshooting
+**"Can't reach Ollama"**: make sure Ollama is running (`ollama list` in a terminal should work). If it runs on another machine, set the URL in settings and start Ollama there with `OLLAMA_HOST=0.0.0.0`.
 
-1. If Ollama service isn't responding:
+**"Model isn't installed"**: select **Download model** in settings, or run `ollama pull nomic-embed-text`.
 
-    ```bash
-    curl http://localhost:11434/api/embeddings
-    ```
+**Few or no results**: lower **Minimum similarity** in settings. Short queries tend to score lower than full sentences.
 
-    Should return a response (even if error)
+**Something else**: open the developer console (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>I</kbd>, or <kbd>Cmd</kbd>+<kbd>Option</kbd>+<kbd>I</kbd> on macOS), look for lines starting with `[Vector Search]`, and [open an issue](https://github.com/ashwin271/obsidian-vector-search/issues/new/choose).
 
-2. Common issues:
-    - Port 11434 in use: Change port in Ollama config
-    - Permission denied: Run with sudo on Linux
-    - Model download fails: Check internet connection
-    - High CPU usage: Normal during first few runs
+## Privacy
 
-## Installation
+The plugin talks only to the Ollama server you configure (your own computer by default). It sends no telemetry and uses no cloud services. The index is stored in `.obsidian/plugins/vector-search/index.json` inside your vault.
 
-1. Clone this repo to your `.obsidian/plugins/` folder
-2. Install dependencies: `npm install`
-3. Build the plugin: `npm run dev`
-4. Enable the plugin in Obsidian's settings
+## Contributing
 
-## Usage
+Contributions are welcome, from bug reports to pull requests. See [CONTRIBUTING.md](CONTRIBUTING.md) to get set up; it takes about five minutes.
 
-1. **Initial Setup**
+## License
 
-    - Go to Settings > Vector Search
-    - Configure your Ollama URL (default: http://localhost:11434)
-    - Set your desired similarity threshold (0-1)
-
-2. **Building the Index**
-
-    - Click the vector search icon in the ribbon
-    - Wait for all notes to be processed (progress will be shown)
-
-3. **Searching**
-    - Select any text in a note
-    - Use the command "Find Similar Notes" (or set up a hotkey)
-    - View results in the popup modal
-
-## How it Works
-
-1. The plugin creates vector embeddings for all your markdown notes using Ollama
-2. When you search, it:
-    - Creates an embedding for your selected text
-    - Uses cosine similarity to find the most similar notes
-    - Shows results above your configured threshold
-
-## Development
-
--   `npm run dev` - Start compilation in watch mode
--   `npm run build` - Build the plugin
--   `npm test` - Run tests
-
-## Logs
-
-The plugin logs all API calls and operations to the Developer Console (Ctrl+Shift+I or Cmd+Option+I on Mac). This includes:
-
--   Embedding API requests
--   Index building progress
--   File processing status
--   Any errors or issues
-
-## Configuration
-
-```json
-{
-    "ollamaURL": "http://localhost:11434",
-    "searchThreshold": 0.7,
-    "chunkSize": 500,
-    "chunkOverlap": 100,
-    "chunkingStrategy": "paragraph",
-    "fileProcessingDebounceTime": 2000
-}
-```
-
-### Chunking Strategies
-- **Paragraph**: Splits text by paragraphs (default)
-- **Character**: Splits text by character count with overlap
-
-### File Processing
-- Automatically detects file changes
-- Updates vectors when files are modified
-- Handles file renames and deletions
-- Debounced processing to prevent overload
+[MIT](LICENSE.md)
