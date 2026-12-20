@@ -20,3 +20,10 @@ data.json
 
 # Exclude macOS Finder (System Explorer) View States
 .DS_Store
+
+# Plugin index (created when the repo is used directly as a vault plugin folder)
+index.json
+vectors.json
+
+# Test coverage
+coverage
