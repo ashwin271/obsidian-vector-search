@@ -4,7 +4,7 @@ Instructions for AI coding agents working on this repo. Human contributors shoul
 
 ## What this is
 
-An Obsidian community plugin (id `vector-search`, published in the community directory) for semantic search and related notes, using a local Ollama server for embeddings. The goal is to be the simplest way to get local semantic search in Obsidian: zero configuration beyond installing Ollama.
+An Obsidian community plugin (id `vector-search`, published in the community directory) for semantic search and related notes, using a local Ollama (or OpenAI-compatible) server for embeddings. The goal is to be the simplest way to get local semantic search in Obsidian: zero configuration beyond installing Ollama.
 
 ## Commands
 
@@ -22,7 +22,8 @@ An Obsidian community plugin (id `vector-search`, published in the community dir
 ## Rules
 
 - Follow the Obsidian [plugin guidelines](https://docs.obsidian.md/Plugins/Releasing/Plugin+guidelines) and [developer policies](https://docs.obsidian.md/Developer+policies). Lint uses `eslint-plugin-obsidianmd` (what the store scanner runs). Never disable its rules with comments.
-- Use `requestUrl` for HTTP (wrapped in `OllamaClient`), never `fetch`: Ollama rejects CORS requests from `app://obsidian.md`.
+- Use `requestUrl` for HTTP (wrapped in `OllamaClient` / `OpenAICompatibleClient`, both `EmbeddingProvider`s), never `fetch`: local servers reject CORS requests from `app://obsidian.md`.
+- Store secrets in Obsidian's Keychain (`app.secretStorage`, settings `secret` control); never in `data.json`.
 - Never build DOM with `innerHTML`. Use `createEl`/`createDiv`/`setText`.
 - Register every listener with `registerEvent`/`registerDomEvent`/`register`. Don't detach leaves in `onunload`.
 - Command IDs and the plugin `id` are public API: never rename them.
