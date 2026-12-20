@@ -3,33 +3,55 @@ name: Release Obsidian plugin
 on:
     push:
         tags:
-            - "*"
+            - '*'
 
 jobs:
     build:
         runs-on: ubuntu-latest
         permissions:
             contents: write
+            id-token: write
+            attestations: write
         steps:
-            - uses: actions/checkout@v3
+            - uses: actions/checkout@v6
 
             - name: Use Node.js
-              uses: actions/setup-node@v3
+              uses: actions/setup-node@v6
               with:
-                  node-version: "18.x"
+                  node-version: 24
+                  cache: npm
 
-            - name: Build plugin
+            - name: Check, test and build
               run: |
-                  npm install
+                  npm ci
+                  npm run lint
+                  npm test
                   npm run build
 
-            - name: Create release
+            - name: Verify tag matches manifest version
+              run: |
+                  tag="${GITHUB_REF#refs/tags/}"
+                  version="$(node -p "require('./manifest.json').version")"
+                  if [ "$tag" != "$version" ]; then
+                    echo "Tag $tag does not match manifest.json version $version" >&2
+                    exit 1
+                  fi
+
+            - name: Attest build provenance
+              uses: actions/attest@v4
+              with:
+                  subject-path: |
+                      main.js
+                      styles.css
+
+            - name: Create draft release
               env:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: |
                   tag="${GITHUB_REF#refs/tags/}"
-
+                  notes="$(awk -v tag="$tag" '$0 ~ "^## \\[?"tag"\\]?" {found=1; next} found && /^## / {exit} found {print}' CHANGELOG.md)"
                   gh release create "$tag" \
                     --title="$tag" \
+                    --notes="${notes:-See CHANGELOG.md}" \
                     --draft \
                     main.js manifest.json styles.css

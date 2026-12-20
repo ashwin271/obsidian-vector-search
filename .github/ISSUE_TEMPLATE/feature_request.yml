@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest an idea or improvement
+labels: [enhancement]
+body:
+    - type: textarea
+      id: problem
+      attributes:
+          label: What are you trying to do?
+          description: Describe the problem or workflow, not just the solution.
+      validations:
+          required: true
+    - type: textarea
+      id: solution
+      attributes:
+          label: What would help?
+          description: How you imagine it working. Mockups or examples from other tools are welcome.
+    - type: checkboxes
+      id: contribute
+      attributes:
+          label: Contributing
+          options:
+              - label: I'd like to work on this myself

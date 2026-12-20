@@ -1,0 +1,49 @@
+name: Bug report
+description: Something isn't working as expected
+labels: [bug]
+body:
+    - type: markdown
+      attributes:
+          value: |
+              Thanks for taking the time to report this! First check **Settings → Vector Search**: the first row shows whether Ollama is reachable and the model is installed.
+    - type: textarea
+      id: what-happened
+      attributes:
+          label: What happened?
+          description: What did you do, what did you expect, and what happened instead?
+      validations:
+          required: true
+    - type: textarea
+      id: steps
+      attributes:
+          label: Steps to reproduce
+          placeholder: |
+              1. Open the command palette
+              2. Run "Vector Search: Search notes by meaning"
+              3. ...
+    - type: input
+      id: plugin-version
+      attributes:
+          label: Plugin version
+          placeholder: 0.4.0
+      validations:
+          required: true
+    - type: input
+      id: obsidian-version
+      attributes:
+          label: Obsidian version and OS
+          placeholder: 1.16.0 on macOS 15
+      validations:
+          required: true
+    - type: input
+      id: ollama
+      attributes:
+          label: Ollama version and embedding model
+          description: Run `ollama --version` and `ollama list`.
+          placeholder: 0.34.4, nomic-embed-text:latest
+    - type: textarea
+      id: logs
+      attributes:
+          label: Console output
+          description: Open the developer console (Ctrl+Shift+I / Cmd+Option+I) and paste any lines starting with `[Vector Search]` or errors.
+          render: text
